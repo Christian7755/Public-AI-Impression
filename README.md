@@ -1,26 +1,26 @@
 # Public AI Impression
 
-Wie hängen Medienberichterstattung und Suchinteresse zu künstlicher Intelligenz in Deutschland zusammen? Das Projekt vergleicht Nachrichtendaten (GDELT) mit Suchdaten (Google Trends) ab 2022 in einem interaktiven Dash-Dashboard.
+How are news coverage of artificial intelligence and public search interest in it related in Germany? This project compares news data (GDELT) with search data (Google Trends) from 2022 onwards in an interactive Dash dashboard.
 
-**Status:** im Aufbau, Daten und Auswertung folgen.
+**Status:** work in progress, data and analysis to follow.
 
-## Starten
+## Run
 
 ```
 pip install -r requirements.txt
 python app.py
 ```
 
-Danach http://127.0.0.1:8050 im Browser öffnen.
+Then open http://127.0.0.1:8050 in your browser.
 
-## Aufbau
+## Structure
 
-| Pfad | Inhalt |
+| Path | Content |
 | --- | --- |
-| `app.py` | Dashboard, Einstiegspunkt |
-| `data_loader.py` | Datenabruf und Cache |
-| `analysis.py` | Auswertung |
-| `data/` | zwischengespeicherte Daten (CSV) |
-| `assets/` | CSS und Bilder |
+| `app.py` | dashboard, entry point |
+| `data_loader.py` | data retrieval and cache |
+| `analysis.py` | analysis |
+| `data/` | cached data (CSV) |
+| `assets/` | CSS and images |
 
-Lizenz: [MIT](LICENSE)
+License: [MIT](LICENSE)

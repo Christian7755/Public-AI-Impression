@@ -1,1 +1,1 @@
-"""Berechnungen zu den Forschungsfragen (ohne Datenabruf und ohne Oberfläche)."""
+"""Calculations for the research questions (no data retrieval, no interface)."""

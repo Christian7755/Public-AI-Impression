@@ -1,11 +1,11 @@
-# --- Nur lokal, niemals veröffentlichen -------------------------------------
-# Vorlesungsunterlagen, Aufgabenstellung, Anweisungen, eigene Notizen
+# --- Local only, never publish ----------------------------------------------
+# Lecture material, assignment, instructions, personal notes
 /local/
 claude.md
 CLAUDE.md
 .claude/
 
-# Sicherheitsnetz, falls solche Dateien außerhalb von local/ landen
+# Safety net in case such files end up outside local/
 Vorlesungsunterlagen*/
 *Exercise_Sheet*
 *PIPP*
@@ -15,10 +15,10 @@ projektbeschreibung*
 *.pptx
 *.docx
 *.zip
-# Einzige Ausnahme: der eigene Abschlussbericht
+# Only exception: our own final report
 !/report.pdf
 
-# --- Zugangsdaten -----------------------------------------------------------
+# --- Credentials ------------------------------------------------------------
 .env
 .env.*
 
@@ -30,7 +30,7 @@ venv/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# --- Editor und Betriebssystem ----------------------------------------------
+# --- Editor and operating system --------------------------------------------
 .vscode/
 .idea/
 .DS_Store

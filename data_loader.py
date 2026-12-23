@@ -1,7 +1,7 @@
-"""Datenabruf und Cache.
+"""Data retrieval and cache.
 
-Holt Medienaufmerksamkeit (GDELT) und Suchinteresse (Google Trends) einmalig
-ab und speichert sie als CSV in data/. Danach wird nur noch die CSV gelesen.
+Fetches media attention (GDELT) and search interest (Google Trends) once and
+stores them as CSV files in data/. Every later run only reads those files.
 """
 
 from pathlib import Path
