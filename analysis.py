@@ -62,7 +62,17 @@ def search_interest(trends: pd.DataFrame, topic: str, frequency: str = "monthly"
     if frequency == "weekly":
         return weeks.asfreq("W-SUN").astype(float).rename("search")
     days = weeks.reindex(pd.date_range(weeks.index.min(), weeks.index.max() + pd.Timedelta(days=6)))
-    return days.ffill().resample("MS").mean().rename("search")
+    months = days.ffill().resample("MS")
+    complete = months.size() == months.size().index.days_in_month
+    return months.mean().where(complete).rename("search")
+
+
+def search_by_provider(trends: pd.DataFrame, frequency: str, start, end) -> pd.DataFrame:
+    """Return the searches for all AI providers, one column each, on their common scale."""
+    frame = pd.DataFrame({provider: search_interest(trends, provider, frequency)
+                          for provider in trends["topic"].unique()})
+    lengths = pd.to_timedelta(_days_in_period(frame.index, frequency) - 1, unit="D")
+    return frame[(frame.index >= start) & (frame.index + lengths <= end)].dropna()
 
 
 def combine(news: pd.DataFrame, trends: pd.DataFrame, topic: str, frequency: str = "monthly",

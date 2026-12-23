@@ -20,6 +20,10 @@ projektbeschreibung*
 .env
 .env.*
 
+# --- Unfinished data update ---------------------------------------------------
+data/pending_update.csv
+data/*.tmp
+
 # --- Python -----------------------------------------------------------------
 __pycache__/
 *.py[cod]
