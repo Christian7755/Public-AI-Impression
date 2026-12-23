@@ -1,0 +1,23 @@
+:root { color-scheme: light; }
+body { margin: 0; background: #f6f6f4; color: #191919; font-family: system-ui, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 64px; }
+h1 { font-size: 26px; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 28px 0 12px; }
+.scope { margin: 0 0 20px; color: #4a4a4a; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; background: #fff; border: 1px solid #e4e4e0; border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; }
+.control > label:first-child { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.control small { color: #666; }
+.wide { grid-column: 1 / -1; }
+.radio label { margin-right: 18px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px 36px; align-items: center; }
+.row .control { flex: 1 1 280px; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0; }
+.tile { background: #fff; border: 1px solid #e4e4e0; border-radius: 8px; padding: 12px 14px; }
+.tile span, .tile small { display: block; color: #666; font-size: 13px; }
+.tile strong { display: block; font-size: 24px; margin: 2px 0; }
+.reading { line-height: 1.55; max-width: 85ch; }
+li { margin-bottom: 6px; line-height: 1.5; }
+@media (max-width: 760px) {
+  .controls { grid-template-columns: 1fr; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+}
