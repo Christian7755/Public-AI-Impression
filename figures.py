@@ -18,17 +18,30 @@ TOPIC_COLORS = {
     "chatgpt": "#ee7fac",
     "generative_ai": "#008a17",
     "machine_learning": "#6a4ce2",
-}
-PROVIDER_COLORS = {
-    "chatgpt": TOPIC_COLORS["chatgpt"],
+    "ai_health": "#008a17",
+    "ai_images": "#6a4ce2",
+    "ai_agents": "#257de0",
     "claude": "#f47230",
     "gemini": "#257de0",
+    "copilot": "#00b894",
     "deepseek": "#6a4ce2",
+    "perplexity": "#f2a600",
+    "grok": "#666666",
     "qwen": "#008a17",
+}
+DASHES = ["solid", "dash", "dot"]  # for topics of different groups with the same colour
+PROVIDER_COLORS = {
+    "chatgpt": TOPIC_COLORS["chatgpt"],
+    "claude": TOPIC_COLORS["claude"],
+    "gemini": TOPIC_COLORS["gemini"],
+    "deepseek": TOPIC_COLORS["deepseek"],
+    "qwen": TOPIC_COLORS["qwen"],
 }
 SHADE = "#f1efe9"
 LABEL_WIDTH = 0.035  # of the time axis, for an event number
 LANE_HEIGHT = 22  # pixels
+MAX_LINES = 8  # more lines in one chart are unreadable
+HEAT = [[0, "#f3f7fc"], [0.5, "#7fb2ea"], [1, "#0d3f7a"]]
 
 
 def _style(figure: go.Figure, height: int = 420) -> go.Figure:
@@ -180,25 +193,70 @@ def spikes(frame: pd.DataFrame, found: dict[str, pd.DataFrame],
     return _style(figure, 540).update_layout(showlegend=False)
 
 
+def _panels(series: dict[str, pd.DataFrame]) -> list[str]:
+    """Return which sides have data: both, or only searches."""
+    return [name for name in SERIES if any(frame[name].notna().any() for frame in series.values())]
+
+
 def topic_lines(series: dict[str, pd.DataFrame], labels: dict[str, str],
                 events: pd.DataFrame | None = None) -> go.Figure:
     """Compare topics, each scaled to its own maximum: media above search."""
-    figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
-                           subplot_titles=("Media coverage (topic maximum = 100)",
-                                           "Search interest (topic maximum = 100)"))
+    panels = _panels(series)
+    figure = make_subplots(rows=len(panels), cols=1, shared_xaxes=True, vertical_spacing=0.12,
+                           subplot_titles=[f"{SERIES[name][0]} (topic maximum = 100)"
+                                           for name in panels])
+    used = []
     for topic, frame in series.items():
         data = analysis.to_index(frame)
-        for row, name in enumerate(SERIES, start=1):
-            # The legend entry sits in the search panel, which has every topic.
+        color = TOPIC_COLORS[topic]
+        line = dict(color=color, width=2, dash=DASHES[used.count(color)])
+        used.append(color)
+        for row, name in enumerate(panels, start=1):
+            # The legend entry sits in the last panel (search), which has every topic.
             figure.add_scatter(x=data.index, y=data[name], mode="lines", name=labels[topic],
-                               legendgroup=topic, showlegend=row == 2,
-                               line=dict(color=TOPIC_COLORS[topic], width=2), row=row, col=1,
+                               legendgroup=topic, showlegend=row == len(panels),
+                               line=line, row=row, col=1,
                                hovertemplate="%{y:.0f}<extra>" + labels[topic] + "</extra>")
     figure.update_yaxes(rangemode="tozero")
-    _mark_events(figure, events, 210)
+    _mark_events(figure, events, 210 if len(panels) == 2 else 300)
     figure.update_layout(hovermode="x unified")
-    _style(figure, 600).update_layout(legend_y=1.06, margin_t=76)
+    height = 600 if len(panels) == 2 else 440
+    _style(figure, height).update_layout(legend_y=1.06 if len(panels) == 2 else 1.1, margin_t=76)
     return figure
+
+
+def topic_heatmap(series: dict[str, pd.DataFrame], labels: dict[str, str],
+                  events: pd.DataFrame | None = None) -> go.Figure:
+    """Compare many topics: one row each, darker = closer to the topic's own maximum."""
+    panels = _panels(series)
+    data = {topic: analysis.to_index(frame) for topic, frame in series.items()}
+    rows = {name: [topic for topic in data if data[topic][name].notna().any()] for name in panels}
+    counts = [len(rows[name]) for name in panels]
+    figure = make_subplots(rows=len(panels), cols=1, shared_xaxes=True, row_heights=counts,
+                           vertical_spacing=48 / (26 * sum(counts) + 48),
+                           subplot_titles=[f"{SERIES[name][0]} (topic maximum = 100)"
+                                           for name in panels])
+    for position, name in enumerate(panels, start=1):
+        values = pd.DataFrame({labels[topic]: data[topic][name] for topic in rows[name]})
+        figure.add_heatmap(
+            x=values.index, y=list(values), z=values.T.to_numpy(), zmin=0, zmax=100, ygap=2,
+            colorscale=HEAT, showscale=position == 1, colorbar=dict(title="Index", thickness=12),
+            hovertemplate="%{y}<br>%{x|%d %b %Y}: %{z:.0f}<extra></extra>", row=position, col=1)
+    below = 60
+    if events is not None and not events.empty:
+        dates = pd.DatetimeIndex([date for trace in figure.data for date in trace.x])
+        lanes = _lanes(events["date"], dates.max() - dates.min())
+        below += LANE_HEIGHT * (max(lanes) + 1)
+        for (number, event), lane in zip(events.iterrows(), lanes):
+            figure.add_vline(x=event["date"], line=dict(color=INK, width=1, dash="dot"))
+            figure.add_annotation(
+                x=event["date"], y=0, yref="paper", yanchor="top",
+                yshift=-26 - LANE_HEIGHT * lane, text=f"<b>{number}</b>", showarrow=False,
+                font=dict(size=11, color=INK),
+                hovertext=f"{event['date']:%d %b %Y}: {event['event']}")
+    _style(figure, 26 * sum(counts) + 48 * len(panels) + below)
+    figure.update_yaxes(autorange="reversed", showgrid=False, tickfont_color=INK)
+    return figure.update_layout(margin=dict(l=150, b=below, t=48))
 
 
 def provider_lines(frame: pd.DataFrame, labels: dict[str, str],

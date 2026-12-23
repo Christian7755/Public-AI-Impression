@@ -50,7 +50,7 @@ SETTLED_DAYS = (13, 14)  # new data ends where 13 of the last 14 days are usable
 MIN_SHARED_WEEKS = 52  # needed to bring a shorter Google Trends export to the cached scale
 
 # GDELT searches machine-translated English text, hence the English terms.
-# ChatGPT, generative AI and machine learning have no news query: since April
+# The technology terms and AI assistants have no news query: since April
 # 2023 GDELT finds almost no German articles for these words any more.
 AI = '"artificial intelligence"'
 NEWS_QUERIES = {
@@ -58,6 +58,9 @@ NEWS_QUERIES = {
     "ai_work": f"{AI} (jobs OR employees OR workplace)",
     "ai_education": f"{AI} (school OR teachers OR students)",
     "ai_regulation": f"{AI} (regulation OR law OR legislation)",
+    "ai_health": f"{AI} (hospital OR doctors OR medicine OR patients)",
+    # Less precise: "images" and "photos" can also come from picture credits.
+    "ai_images": f"{AI} (images OR deepfake OR deepfakes OR photos)",
 }
 
 # GDELT reports only a worldwide total. Practically every article contains
@@ -72,9 +75,19 @@ SEARCH_TERMS = {
     "ai_work": "ki arbeit + ki job + ki jobs + ki arbeitsplatz",
     "ai_education": "ki schule + ki unterricht + ki studium + ki bildung",
     "ai_regulation": "ki gesetz + ki verordnung",
+    "ai_health": "ki medizin + ki gesundheit + ki arzt + ki pflege",
+    "ai_images": "ki bilder + ki bild + ki bildgenerator",
     "chatgpt": "chatgpt",
     "generative_ai": "generative ki + generative ai",
     "machine_learning": "machine learning",
+    "ai_agents": "ki agent + ki agenten",
+    "claude": "claude",
+    "gemini": "gemini",
+    "copilot": "copilot",
+    "deepseek": "deepseek",
+    "perplexity": "perplexity",
+    "grok": "grok",
+    "qwen": "qwen",
     # Unrelated terms that show whether a shift is specific to AI.
     "control_recipe": "rezept",
     "control_project_management": "project management",

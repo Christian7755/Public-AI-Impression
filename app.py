@@ -7,15 +7,32 @@ import analysis
 import data_loader
 import figures
 
-LABELS = {
-    "ai": "AI in general",
-    "ai_work": "AI at work",
-    "ai_education": "AI in education",
-    "ai_regulation": "AI regulation",
-    "chatgpt": "ChatGPT",
-    "generative_ai": "Generative AI",
-    "machine_learning": "Machine learning",
+GROUPS = {
+    "Themes": {
+        "ai": "AI in general",
+        "ai_work": "AI at work",
+        "ai_education": "AI in education",
+        "ai_regulation": "AI regulation",
+        "ai_health": "AI in medicine",
+        "ai_images": "AI images",
+    },
+    "Technology": {
+        "generative_ai": "Generative AI",
+        "machine_learning": "Machine learning",
+        "ai_agents": "AI agents",
+    },
+    "AI assistants": {
+        "chatgpt": "ChatGPT",
+        "claude": "Claude",
+        "gemini": "Gemini",
+        "copilot": "Copilot",
+        "deepseek": "DeepSeek",
+        "perplexity": "Perplexity",
+        "grok": "Grok",
+        "qwen": "Qwen",
+    },
 }
+LABELS = {topic: label for group in GROUPS.values() for topic, label in group.items()}
 PROVIDER_LABELS = {"chatgpt": "ChatGPT", "claude": "Claude", "gemini": "Gemini",
                    "deepseek": "DeepSeek", "qwen": "Qwen"}
 CLEANING = {"shift": "Stop before the Google Trends shift (26 Oct 2025)"}
@@ -28,7 +45,6 @@ METADATA = data_loader.load_metadata()
 EVENTS = data_loader.load_events()
 PROVIDERS = sorted(EVENTS["provider"].unique(), key=lambda name: (name == "Other", name))
 TOPICS = [topic for topic in LABELS if topic in set(NEWS["topic"]) & set(TRENDS["topic"])]
-SEARCH_ONLY = [topic for topic in LABELS if topic not in TOPICS]  # no reliable news data
 MONTHS = pd.date_range(NEWS["date"].min().replace(day=1), NEWS["date"].max(), freq="MS")
 
 
@@ -131,7 +147,7 @@ def table(rows: pd.DataFrame) -> dash_table.DataTable:
         style_cell={"fontFamily": "system-ui, Segoe UI, sans-serif", "fontSize": 13, "padding": "7px 10px",
                     "textAlign": "left"},
         style_header={"fontWeight": 600, "backgroundColor": "#f6f6f4"},
-        page_size=15,
+        page_size=20,
     )
 
 
@@ -223,9 +239,13 @@ tabs = dcc.Tabs(
         ]),
         dcc.Tab(label="5 Topics", children=[
             html.H2("Do the sub-topics behave differently?"),
-            html.P("ChatGPT, generative AI and machine learning are available as searches only."),
-            dcc.Dropdown({t: LABELS[t] for t in TOPICS + SEARCH_ONLY}, TOPICS + ["chatgpt"],
-                         id="compared", multi=True),
+            html.P("Only the themes have news data. Technology and assistants are searches only. To "
+                   "compare the size of the assistants, use tab 6."),
+            html.Div([
+                control("Group", radio("group", [*GROUPS, "All"], "Themes")),
+                control("View", radio("view", ["Lines", "Heat map"], "Lines")),
+            ], className="row"),
+            dcc.Dropdown(LABELS, list(GROUPS["Themes"]), id="compared", multi=True),
             html.Div(id="comparison"),
         ]),
         dcc.Tab(label="6 Providers", children=[
@@ -388,9 +408,17 @@ def show_spikes(topic, frequency, months, cleaning, threshold, providers):
     ])
 
 
-@app.callback(Output("comparison", "children"), Input("compared", "value"), *STATE[1:],
-              Input("events", "value"))
-def show_comparison(topics, frequency, months, cleaning, providers):
+@app.callback(Output("compared", "value"), Output("view", "value"), Input("group", "value"),
+              prevent_initial_call=True)
+def choose_group(group):
+    """Fill the topic list with a group; single topics can still be added or removed."""
+    topics = list(GROUPS.get(group, LABELS))
+    return topics, "Lines" if len(topics) <= figures.MAX_LINES else "Heat map"
+
+
+@app.callback(Output("comparison", "children"), Input("compared", "value"), Input("view", "value"),
+              *STATE[1:], Input("events", "value"))
+def show_comparison(topics, view, frequency, months, cleaning, providers):
     events = shown_events(providers, selection(months, cleaning))
     if not topics:
         return graph(figures.empty("Select at least one topic."))
@@ -402,13 +430,18 @@ def show_comparison(topics, frequency, months, cleaning, providers):
     result = analysis.compare_topics(NEWS, TRENDS, topics, frequency, **chosen)
     rows = pd.DataFrame({
         "Topic": result["topic"].map(LABELS),
-        "Articles": [f"{count_articles(t, chosen):,}" for t in result["topic"]],
+        "Articles": [f"{count_articles(t, chosen):,}" if t in TOPICS else "-"
+                     for t in result["topic"]],
+        "Search peak": [f"{series[t]['search'].idxmax():%b %Y}" if series[t]["search"].max() > 0
+                        else "-" for t in result["topic"]],
         "Media volatility (%)": result["media_volatility"].map(lambda v: number(v, 0)),
         "Search volatility (%)": result["search_volatility"].map(lambda v: number(v, 0)),
         "Levels: rho": result["level_rho"].map(number),
         "Changes: rho": result["change_rho"].map(number),
         "Periods": result["n"],
     })
+    if not set(topics) & set(TOPICS):  # searches only, nothing to compare with the media
+        rows = rows[["Topic", "Search peak", "Search volatility (%)"]]
     sentences = ["Volatility is the typical change between two periods in percent of the mean."]
     ranked = result.dropna(subset="change_rho").sort_values("change_rho")
     if len(ranked) > 1:
@@ -416,12 +449,33 @@ def show_comparison(topics, frequency, months, cleaning, providers):
         sentences.insert(0, f"Media and searches move together most closely for "
                             f"{LABELS[top['topic']]} (rho of changes {number(top['change_rho'])}) "
                             f"and least for {LABELS[low['topic']]} ({number(low['change_rho'])}).")
+    caution = []
+    if "ai_images" in topics:
+        caution.append("The news data on AI images is less precise, because \"images\" and "
+                       "\"photos\" can also come from picture credits.")
+    if {"claude", "gemini"} & set(topics):
+        caution.append("Claude and Gemini are also a first name and a zodiac sign, but in 2022 "
+                       "those meanings reached at most 10 of 100.")
+    if chosen["end"] >= analysis.SEARCH_SHIFT and set(topics) - set(TOPICS):
+        caution.append("From 26 October 2025 onwards some product names and English terms move "
+                       "together with unrelated words, for example in the sudden drop of mid-July "
+                       "2026. Such jumps may come from Google and not from users.")
+    if view == "Heat map":
+        chart = figures.topic_heatmap(series, LABELS, events)
+        scale = "Each row is scaled to its own maximum, so dark colours show when"
+    elif len(topics) > figures.MAX_LINES:
+        chart = figures.empty(f"More than {figures.MAX_LINES} lines are hard to read. "
+                              "Choose fewer topics or the heat map.")
+        events, scale = None, "Each topic is scaled to its own maximum, which shows when"
+    else:
+        chart = figures.topic_lines(series, LABELS, events)
+        scale = "Each line is scaled to its own maximum, so heights show when"
     return html.Div([
-        graph(figures.topic_lines(series, LABELS, events)),
+        graph(chart),
         event_list(events),
         table(rows),
-        reading(*sentences, "Each line is scaled to its own maximum, so heights show the course "
-                            "of a topic, not its size compared with others."),
+        reading(*sentences, f"{scale} a topic drew attention, not how large it is compared with "
+                            "others.", *caution),
     ])
 
 
@@ -480,6 +534,8 @@ def show_about(_topic):
                     "translated article contains."),
             html.Li("Searches: Google Trends, web search in Germany, manual weekly export. Values "
                     "are relative (0-100) and say nothing about absolute numbers of searches."),
+            html.Li("The news query for AI images is less precise than the others, because the words "
+                    "\"images\" and \"photos\" can also come from picture credits."),
             html.Li("AI providers (tab 6): one Google Trends query for "
                     + ", ".join(data_loader.PROVIDER_TERMS.values())
                     + ". 100 is the highest ChatGPT week."),
