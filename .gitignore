@@ -1,0 +1,38 @@
+# --- Nur lokal, niemals veröffentlichen -------------------------------------
+# Vorlesungsunterlagen, Aufgabenstellung, Anweisungen, eigene Notizen
+/local/
+claude.md
+CLAUDE.md
+.claude/
+
+# Sicherheitsnetz, falls solche Dateien außerhalb von local/ landen
+Vorlesungsunterlagen*/
+*Exercise_Sheet*
+*PIPP*
+*Anweisungen*
+projektbeschreibung*
+*.pdf
+*.pptx
+*.docx
+*.zip
+# Einzige Ausnahme: der eigene Abschlussbericht
+!/report.pdf
+
+# --- Zugangsdaten -----------------------------------------------------------
+.env
+.env.*
+
+# --- Python -----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# --- Editor und Betriebssystem ----------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
