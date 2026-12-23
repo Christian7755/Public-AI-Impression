@@ -16,13 +16,17 @@ LABELS = {
     "generative_ai": "Generative AI",
     "machine_learning": "Machine learning",
 }
+PROVIDER_LABELS = {"chatgpt": "ChatGPT", "claude": "Claude", "gemini": "Gemini",
+                   "deepseek": "DeepSeek", "qwen": "Qwen"}
 CLEANING = {"shift": "Stop before the Google Trends shift (26 Oct 2025)"}
 
 NEWS = data_loader.load_news()
 TRENDS = data_loader.load_trends()
+PROVIDER_TRENDS = data_loader.load_provider_trends()
 TONE = data_loader.load_tone()
 METADATA = data_loader.load_metadata()
 EVENTS = data_loader.load_events()
+PROVIDERS = sorted(EVENTS["provider"].unique(), key=lambda name: (name == "Other", name))
 TOPICS = [topic for topic in LABELS if topic in set(NEWS["topic"]) & set(TRENDS["topic"])]
 SEARCH_ONLY = [topic for topic in LABELS if topic not in TOPICS]  # no reliable news data
 MONTHS = pd.date_range(NEWS["date"].min().replace(day=1), NEWS["date"].max(), freq="MS")
@@ -49,12 +53,21 @@ def count_articles(topic, chosen) -> int:
     return int(news["articles"].sum())
 
 
-def shown_events(switch, months, cleaning) -> pd.DataFrame | None:
-    """Return the events of the selected period, or None if they are switched off."""
-    if not switch:
-        return None
+def provider_selection(months, cleaning) -> dict:
+    """Like `selection`, but the full slider reaches the end of the provider data."""
     chosen = selection(months, cleaning)
-    return EVENTS[EVENTS["date"].between(chosen["start"], chosen["end"])]
+    if months[1] == len(MONTHS) - 1 and "shift" not in cleaning:
+        chosen["end"] = PROVIDER_TRENDS["week_start"].max() + pd.Timedelta(days=6)
+    return chosen
+
+
+def shown_events(providers, chosen) -> pd.DataFrame | None:
+    """Return the selected events numbered from 1, or None without a provider."""
+    if not providers:
+        return None
+    events = EVENTS[EVENTS["provider"].isin(providers)
+                    & EVENTS["date"].between(chosen["start"], chosen["end"])]
+    return events.reset_index(drop=True).rename(index=lambda i: i + 1)
 
 
 def event_list(events) -> html.Div | None:
@@ -62,7 +75,7 @@ def event_list(events) -> html.Div | None:
     if events is None:
         return None
     if events.empty:
-        return html.P("No key events in the selected period.")
+        return html.P("No key events for this selection.")
     return html.Div([
         html.H3("Key events"),
         html.Ul([
@@ -170,10 +183,9 @@ general_controls = html.Div(
             className="control",
         ),
         html.Div(
-            [html.Label("Events"),
-             dcc.Checklist({"show": "Show key AI events (tabs 1, 4 and 5)"}, [], id="events",
-                           className="radio")],
-            className="control",
+            [html.Label("Show key AI events (tabs 1, 4, 5 and 6)"),
+             dcc.Checklist(PROVIDERS, [], id="events", inline=True, className="radio")],
+            className="control wide",
         ),
     ],
     className="controls",
@@ -216,6 +228,14 @@ tabs = dcc.Tabs(
                          id="compared", multi=True),
             html.Div(id="comparison"),
         ]),
+        dcc.Tab(label="6 Providers", children=[
+            html.H2("Which AI assistants do people in Germany search for?"),
+            html.P("Searches only, because GDELT finds almost no German articles for ChatGPT, Gemini "
+                   "or DeepSeek. The topic selection above has no effect here. With the full "
+                   "period selected, this tab continues to December 2026."),
+            dcc.Dropdown(PROVIDER_LABELS, list(PROVIDER_LABELS), id="assistants", multi=True),
+            html.Div(id="provider-comparison"),
+        ]),
         dcc.Tab(label="About the data", children=html.Div(id="about")),
     ],
     className="tabs",
@@ -249,8 +269,8 @@ def show_period(months, cleaning):
 
 @app.callback(Output("development", "children"), *STATE, Input("scale", "value"),
               Input("events", "value"))
-def show_development(topic, frequency, months, cleaning, scale, switch):
-    events = shown_events(switch, months, cleaning)
+def show_development(topic, frequency, months, cleaning, scale, providers):
+    events = shown_events(providers, selection(months, cleaning))
     frame = select(topic, frequency, months, cleaning)
     if frame.dropna().empty:
         return graph(figures.empty("No data for this selection."))
@@ -341,8 +361,8 @@ def show_timing(topic, frequency, months, cleaning, unit, method, max_lag):
 
 @app.callback(Output("spikes", "children"), *STATE, Input("threshold", "value"),
               Input("events", "value"))
-def show_spikes(topic, frequency, months, cleaning, threshold, switch):
-    events = shown_events(switch, months, cleaning)
+def show_spikes(topic, frequency, months, cleaning, threshold, providers):
+    events = shown_events(providers, selection(months, cleaning))
     frame = select(topic, frequency, months, cleaning)
     found = {name: analysis.find_spikes(frame[name], threshold=threshold) for name in frame}
     if frame.dropna().empty:
@@ -370,8 +390,8 @@ def show_spikes(topic, frequency, months, cleaning, threshold, switch):
 
 @app.callback(Output("comparison", "children"), Input("compared", "value"), *STATE[1:],
               Input("events", "value"))
-def show_comparison(topics, frequency, months, cleaning, switch):
-    events = shown_events(switch, months, cleaning)
+def show_comparison(topics, frequency, months, cleaning, providers):
+    events = shown_events(providers, selection(months, cleaning))
     if not topics:
         return graph(figures.empty("Select at least one topic."))
     topics = [topic for topic in LABELS if topic in topics]
@@ -405,6 +425,43 @@ def show_comparison(topics, frequency, months, cleaning, switch):
     ])
 
 
+@app.callback(Output("provider-comparison", "children"), Input("assistants", "value"),
+              *STATE[1:], Input("events", "value"))
+def show_providers(assistants, frequency, months, cleaning, providers):
+    if not assistants:
+        return graph(figures.empty("Select at least one provider."))
+    chosen = provider_selection(months, cleaning)
+    frame = analysis.search_by_provider(PROVIDER_TRENDS, frequency, **chosen)
+    if frame.empty:
+        return graph(figures.empty("No data for this selection."))
+    recent = frame.tail(12 if frequency == "monthly" else 52).mean()
+    shown = [name for name in PROVIDER_LABELS if name in assistants]
+    events = shown_events(providers, chosen)
+    period = "%b %Y" if frequency == "monthly" else "%d %b %Y"
+    rows = pd.DataFrame([
+        {"Provider": PROVIDER_LABELS[name],
+         "Peak index": number(frame[name].max(), 1),
+         "Peak period": f"{frame[name].idxmax():{period}}" if frame[name].max() > 0 else "-",
+         "Mean of last 12 months": number(recent[name], 1),
+         "Compared with ChatGPT": f"{recent[name] / recent['chatgpt']:.0%}"
+                                  if recent["chatgpt"] > 0 else "n/a"}
+        for name in shown
+    ])
+    return html.Div([
+        graph(figures.provider_lines(frame[shown], PROVIDER_LABELS, events)),
+        event_list(events),
+        table(rows),
+        reading(
+            "All providers share one scale, so their heights can be compared here. The values "
+            "differ from the other tabs, where every search has its own scale.",
+            f"The data in this tab ends on {frame.index[-1] + pd.Timedelta(days=6):%d %b %Y}."
+            if frequency == "weekly" else f"The last complete month is {frame.index[-1]:%b %Y}.",
+            "Claude and Gemini are also a first name and a zodiac sign; before the products "
+            "existed, both stood at about 1. Part of the rise after 26 October 2025 may come from "
+            "the shift in Google Trends. Qwen is close to 0 on this scale."),
+    ])
+
+
 @app.callback(Output("about", "children"), Input("topic", "value"))
 def show_about(_topic):
     queries = pd.DataFrame([
@@ -423,8 +480,11 @@ def show_about(_topic):
                     "translated article contains."),
             html.Li("Searches: Google Trends, web search in Germany, manual weekly export. Values "
                     "are relative (0-100) and say nothing about absolute numbers of searches."),
-            html.Li("The data is a snapshot and does not update itself. It ends in August 2026 "
-                    "because GDELT is incomplete afterwards."),
+            html.Li("AI providers (tab 6): one Google Trends query for "
+                    + ", ".join(data_loader.PROVIDER_TERMS.values())
+                    + ". 100 is the highest ChatGPT week."),
+            html.Li(f"The data is a snapshot up to {NEWS['date'].max():%d %b %Y} and does not update "
+                    "itself. GDELT is incomplete from September 2026 onwards."),
             html.Li("The portal finanznachrichten.de is left out. In September 2023 and May/June "
                     "2024 GDELT counted most of its articles as AI news, whatever their subject, "
                     "which tripled the apparent coverage."),

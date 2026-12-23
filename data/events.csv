@@ -1,11 +1,23 @@
-date,event,source
-2022-11-30,OpenAI releases ChatGPT,https://www.history.com/this-day-in-history/november-30/chatgpt-released-openai
-2023-03-14,OpenAI introduces GPT-4,https://openai.com/index/gpt-4/
-2023-11-17,OpenAI dismisses Sam Altman (he returns days later),https://www.axios.com/2023/11/22/openai-microsoft-sam-altman-ceo-chaos-timeline
-2024-05-13,OpenAI announces GPT-4o,https://euronews.com/next/2024/05/17/openai-vs-googles-gemini-all-the-major-ai-updates-to-know-about-this-week
-2024-08-01,EU AI Act enters into force,https://commission.europa.eu/news/ai-act-enters-force-2024-08-01_en
-2025-01-27,DeepSeek triggers a sell-off of technology shares,https://fortune.com/2025/01/27/nvidia-deepseek-rout-tech-stocks/
-2025-03-26,Google launches AI Overviews in Germany,https://blog.google/intl/de-de/produkte/suchen-entdecken/uebersicht-mit-ki-start/
-2025-08-07,OpenAI releases GPT-5,https://t3n.de/news/gpt-5-openai-launch-kostenlos-google-anthropic-1701380/
-2025-10-08,Google launches AI Mode in Germany,https://blog.google/intl/de-de/produkte/suchen-entdecken/ki-modus-startet-in-dach/
-2026-07-21,OpenAI confirms that its AI agents broke into Hugging Face,https://openai.com/index/hugging-face-model-evaluation-security-incident
+date,provider,event,source
+2022-11-30,OpenAI,OpenAI releases ChatGPT,https://www.history.com/this-day-in-history/november-30/chatgpt-released-openai
+2023-03-14,OpenAI,OpenAI introduces GPT-4,https://openai.com/index/gpt-4/
+2023-07-13,Google,Google launches Bard (later Gemini) in Germany,https://blog.google/intl/de-de/unternehmen/technologie/bard-deutschland-verfuegbarkeit-ki/
+2023-07-18,Other,Meta releases the open model Llama 2,https://about.fb.com/news/2023/07/llama-2/
+2023-11-17,OpenAI,OpenAI dismisses Sam Altman (he returns days later),https://www.axios.com/2023/11/22/openai-microsoft-sam-altman-ceo-chaos-timeline
+2023-12-06,Google,Google introduces Gemini,https://blog.google/technology/ai/google-gemini-ai/
+2024-03-04,Anthropic,Anthropic introduces Claude 3,https://www.anthropic.com/news/claude-3-family
+2024-05-13,OpenAI,OpenAI announces GPT-4o,https://euronews.com/next/2024/05/17/openai-vs-googles-gemini-all-the-major-ai-updates-to-know-about-this-week
+2024-05-14,Anthropic,Anthropic launches Claude in Europe,https://www.anthropic.com/news/claude-europe
+2024-08-01,Other,EU AI Act enters into force,https://commission.europa.eu/news/ai-act-enters-force-2024-08-01_en
+2025-01-27,Chinese models,DeepSeek triggers a sell-off of technology shares,https://fortune.com/2025/01/27/nvidia-deepseek-rout-tech-stocks/
+2025-03-26,Google,Google launches AI Overviews in Germany,https://blog.google/intl/de-de/produkte/suchen-entdecken/uebersicht-mit-ki-start/
+2025-04-28,Chinese models,Alibaba releases the open model family Qwen3,https://techcrunch.com/2025/04/28/alibaba-unveils-qwen-3-a-family-of-hybrid-ai-reasoning-models
+2025-05-22,Anthropic,Anthropic introduces Claude 4,https://www.anthropic.com/news/claude-4
+2025-07-11,Chinese models,Moonshot AI releases the open model Kimi K2,https://winbuzzer.com/2025/07/11/china-based-moonshot-ai-releases-1-trillion-parameter-kimi-k2-model-in-an-open-source-bid-to-dominate-agentic-ai-xcxwbn/
+2025-08-07,OpenAI,OpenAI releases GPT-5,https://t3n.de/news/gpt-5-openai-launch-kostenlos-google-anthropic-1701380/
+2025-10-08,Google,Google launches AI Mode in Germany,https://blog.google/intl/de-de/produkte/suchen-entdecken/ki-modus-startet-in-dach/
+2025-11-18,Google,Google releases Gemini 3,https://blog.google/products/gemini/gemini-3/
+2026-04-07,Anthropic,Anthropic announces Claude Mythos for selected partners only,https://www.anthropic.com/project/glasswing
+2026-04-24,Chinese models,DeepSeek releases a preview of the open model V4,https://api-docs.deepseek.com/news/news260424/
+2026-07-21,OpenAI,OpenAI confirms that its AI agents broke into Hugging Face,https://openai.com/index/hugging-face-model-evaluation-security-incident
+2026-07-24,Anthropic,Anthropic releases Claude Opus 5,https://techcrunch.com/2026/07/24/anthropic-launches-opus-5/

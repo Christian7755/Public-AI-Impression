@@ -19,7 +19,16 @@ TOPIC_COLORS = {
     "generative_ai": "#008a17",
     "machine_learning": "#6a4ce2",
 }
+PROVIDER_COLORS = {
+    "chatgpt": TOPIC_COLORS["chatgpt"],
+    "claude": "#f47230",
+    "gemini": "#257de0",
+    "deepseek": "#6a4ce2",
+    "qwen": "#008a17",
+}
 SHADE = "#f1efe9"
+LABEL_WIDTH = 0.035  # of the time axis, for an event number
+LANE_HEIGHT = 22  # pixels
 
 
 def _style(figure: go.Figure, height: int = 420) -> go.Figure:
@@ -46,21 +55,36 @@ def _shade_shift(figure: go.Figure, index: pd.DatetimeIndex) -> None:
                          annotation_font=dict(size=10, color=MUTED))
 
 
-def _mark_events(figure: go.Figure, events: pd.DataFrame | None) -> None:
+def _lanes(dates: pd.Series, span: pd.Timedelta) -> list[int]:
+    """Give each event a row for its number, so that close events do not overlap."""
+    last, lanes = {}, []
+    for date in dates:
+        lane = 0
+        while lane in last and date - last[lane] < span * LABEL_WIDTH:
+            lane += 1
+        last[lane] = date
+        lanes.append(lane)
+    return lanes
+
+
+def _mark_events(figure: go.Figure, events: pd.DataFrame | None, panel_height: int) -> None:
     """Draw a numbered vertical line per event; the name appears on hover."""
-    if events is None:
+    if events is None or events.empty:
         return
-    # Leave room above the highest value, so the numbers never cover a peak.
     top_panel = [trace for trace in figure.data if trace.yaxis in (None, "y")]
+    dates = pd.DatetimeIndex([date for trace in figure.data for date in trace.x])
+    lanes = _lanes(events["date"], dates.max() - dates.min())
+    # Leave room above the highest value, so the numbers never cover a peak.
     highest = max((pd.Series(trace.y).max() for trace in top_panel), default=100)
     if pd.notna(highest):
-        figure.layout.yaxis.range = [0, highest * 1.18]
-    for number, event in events.iterrows():
+        room = (LANE_HEIGHT * (max(lanes) + 1) + 6) / panel_height
+        figure.layout.yaxis.range = [0, highest / (1 - room)]
+    for (number, event), lane in zip(events.iterrows(), lanes):
         figure.add_vline(x=event["date"], line=dict(color=INK, width=1, dash="dot"), layer="below")
         figure.add_annotation(
-            x=event["date"], y=1, yref="y domain", yanchor="top", text=f"<b>{number}</b>",
-            showarrow=False, bgcolor=SURFACE, bordercolor=MUTED, borderpad=2,
-            font=dict(size=11, color=INK),
+            x=event["date"], y=1, yref="y domain", yanchor="top", yshift=-LANE_HEIGHT * lane,
+            text=f"<b>{number}</b>", showarrow=False, bgcolor=SURFACE, bordercolor=MUTED,
+            borderpad=2, font=dict(size=11, color=INK),
             hovertext=f"{event['date']:%d %b %Y}: {event['event']}")
 
 
@@ -92,7 +116,7 @@ def timeline(frame: pd.DataFrame, indexed: bool,
                                hovertemplate="%{y:.1f}<extra>" + label + "</extra>")
         figure.update_yaxes(rangemode="tozero")
     _shade_shift(figure, frame.index)
-    _mark_events(figure, events)
+    _mark_events(figure, events, 320 if indexed else 195)
     figure.update_layout(hovermode="x unified")
     _style(figure, 420 if indexed else 540)
     if not indexed:
@@ -152,7 +176,7 @@ def spikes(frame: pd.DataFrame, found: dict[str, pd.DataFrame],
                            hovertemplate="%{y:.1f}<extra>spike</extra>")
     figure.update_yaxes(rangemode="tozero")
     _shade_shift(figure, frame.index)
-    _mark_events(figure, events)
+    _mark_events(figure, events, 195)
     return _style(figure, 540).update_layout(showlegend=False)
 
 
@@ -171,10 +195,24 @@ def topic_lines(series: dict[str, pd.DataFrame], labels: dict[str, str],
                                line=dict(color=TOPIC_COLORS[topic], width=2), row=row, col=1,
                                hovertemplate="%{y:.0f}<extra>" + labels[topic] + "</extra>")
     figure.update_yaxes(rangemode="tozero")
-    _mark_events(figure, events)
+    _mark_events(figure, events, 210)
     figure.update_layout(hovermode="x unified")
     _style(figure, 600).update_layout(legend_y=1.06, margin_t=76)
     return figure
+
+
+def provider_lines(frame: pd.DataFrame, labels: dict[str, str],
+                   events: pd.DataFrame | None = None) -> go.Figure:
+    """Compare the searches for AI providers, all on the same scale."""
+    figure = go.Figure()
+    for provider in frame:
+        figure.add_scatter(x=frame.index, y=frame[provider], mode="lines", name=labels[provider],
+                           line=dict(color=PROVIDER_COLORS[provider], width=2),
+                           hovertemplate="%{y:.0f}<extra>" + labels[provider] + "</extra>")
+    figure.update_yaxes(title_text="Search index (highest ChatGPT week = 100)", rangemode="tozero")
+    _shade_shift(figure, frame.index)
+    _mark_events(figure, events, 320)
+    return _style(figure).update_layout(hovermode="x unified")
 
 
 def tone_line(tone: pd.Series) -> go.Figure:
