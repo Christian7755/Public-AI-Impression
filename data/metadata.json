@@ -1,0 +1,14 @@
+{
+  "region": "Germany",
+  "start": "2022-01-01",
+  "end": "2026-08-31",
+  "retrieved": {
+    "news:ai": "2026-12-23",
+    "news:ai_work": "2026-12-23",
+    "news:ai_education": "2026-12-23",
+    "news:ai_regulation": "2026-12-23",
+    "news:all_articles": "2026-12-23",
+    "news:tone": "2026-12-23",
+    "search": "2026-12-23"
+  }
+}
