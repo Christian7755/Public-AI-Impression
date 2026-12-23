@@ -30,7 +30,7 @@ def _period_start(dates: pd.Series, frequency: str) -> pd.Series:
     """Map days to the first day of their month or (Sunday-based) week."""
     if frequency == "monthly":
         return dates.dt.to_period("M").dt.start_time
-    return dates - pd.to_timedelta((dates.dt.dayofweek + 1) % 7, unit="D")
+    return dates - pd.to_timedelta((dates.dt.day_of_week + 1) % 7, unit="D")
 
 
 def _days_in_period(starts: pd.Index, frequency: str) -> np.ndarray:
@@ -70,8 +70,8 @@ def combine(news: pd.DataFrame, trends: pd.DataFrame, topic: str, frequency: str
     """Return both series of a topic side by side for the selected dates."""
     frame = pd.concat(
         [media_share(news, topic, frequency), search_interest(trends, topic, frequency)],
-        axis=1,
-    ).sort_index()
+        axis=1, sort=True,
+    )
     first, last = news["date"].min(), news["date"].max()
     start = max(pd.Timestamp(start or first), first)
     end = min(pd.Timestamp(end or last), last)
@@ -159,7 +159,10 @@ def compare_topics(news: pd.DataFrame, trends: pd.DataFrame, topics: list[str],
             base = series.head(year).mean()
             row[f"{name}_growth"] = (series.tail(year).mean() / base
                                       if base > series.max() * 0.02 else np.nan)
-            row[f"{name}_volatility"] = series.diff().std() / series.mean() * 100
+            # Some topics had no searches at all in 2022, so the mean can be 0.
+            mean = series.mean()
+            row[f"{name}_volatility"] = (series.diff().std() / mean * 100
+                                         if mean > 0 else np.nan)
         levels, steps = correlate(frame), correlate(changes(frame))
         row.update(n=levels["n"], level_r=levels["pearson"], level_rho=levels["spearman"],
                    change_r=steps["pearson"], change_rho=steps["spearman"],
