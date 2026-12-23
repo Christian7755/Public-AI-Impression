@@ -16,6 +16,9 @@ h2 { font-size: 18px; margin: 28px 0 12px; }
 .tile span, .tile small { display: block; color: #666; font-size: 13px; }
 .tile strong { display: block; font-size: 24px; margin: 2px 0; }
 .reading { line-height: 1.55; max-width: 85ch; }
+h3 { font-size: 15px; margin: 18px 0 8px; }
+.events { list-style: none; padding: 0; }
+.events b { display: inline-block; width: 28px; }
 li { margin-bottom: 6px; line-height: 1.5; }
 @media (max-width: 760px) {
   .controls { grid-template-columns: 1fr; }

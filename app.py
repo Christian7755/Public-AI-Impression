@@ -22,6 +22,7 @@ NEWS = data_loader.load_news()
 TRENDS = data_loader.load_trends()
 TONE = data_loader.load_tone()
 METADATA = data_loader.load_metadata()
+EVENTS = data_loader.load_events()
 TOPICS = [topic for topic in LABELS if topic in set(NEWS["topic"]) & set(TRENDS["topic"])]
 SEARCH_ONLY = [topic for topic in LABELS if topic not in TOPICS]  # no reliable news data
 MONTHS = pd.date_range(NEWS["date"].min().replace(day=1), NEWS["date"].max(), freq="MS")
@@ -46,6 +47,33 @@ def count_articles(topic, chosen) -> int:
     """Count the articles behind a topic, as a measure of reliability."""
     news = NEWS[(NEWS["topic"] == topic) & NEWS["date"].between(chosen["start"], chosen["end"])]
     return int(news["articles"].sum())
+
+
+def shown_events(switch, months, cleaning) -> pd.DataFrame | None:
+    """Return the events of the selected period, or None if they are switched off."""
+    if not switch:
+        return None
+    chosen = selection(months, cleaning)
+    return EVENTS[EVENTS["date"].between(chosen["start"], chosen["end"])]
+
+
+def event_list(events) -> html.Div | None:
+    """List the numbered events with their sources below a chart."""
+    if events is None:
+        return None
+    if events.empty:
+        return html.P("No key events in the selected period.")
+    return html.Div([
+        html.H3("Key events"),
+        html.Ul([
+            html.Li([html.B(str(number)), f"{event['date']:%d %b %Y}: {event['event']} (",
+                     html.A("source", href=event["source"], target="_blank"), ")"])
+            for number, event in events.iterrows()
+        ], className="events"),
+        html.P("The events were chosen by hand for their general relevance. An event next to a "
+               "spike does not prove that it caused the spike. In the monthly view, a value "
+               "stands at the start of its month, so the weekly view compares dates better."),
+    ])
 
 
 def number(value, digits=2, signed=False) -> str:
@@ -139,7 +167,13 @@ general_controls = html.Div(
         html.Div(
             [html.Label("Data quality"),
              dcc.Checklist(CLEANING, [], id="cleaning", className="radio")],
-            className="control wide",
+            className="control",
+        ),
+        html.Div(
+            [html.Label("Events"),
+             dcc.Checklist({"show": "Show key AI events (tabs 1, 4 and 5)"}, [], id="events",
+                           className="radio")],
+            className="control",
         ),
     ],
     className="controls",
@@ -213,8 +247,10 @@ def show_period(months, cleaning):
     return f"{chosen['start']:%b %Y} to {chosen['end']:%b %Y}"
 
 
-@app.callback(Output("development", "children"), *STATE, Input("scale", "value"))
-def show_development(topic, frequency, months, cleaning, scale):
+@app.callback(Output("development", "children"), *STATE, Input("scale", "value"),
+              Input("events", "value"))
+def show_development(topic, frequency, months, cleaning, scale, switch):
+    events = shown_events(switch, months, cleaning)
     frame = select(topic, frequency, months, cleaning)
     if frame.dropna().empty:
         return graph(figures.empty("No data for this selection."))
@@ -233,7 +269,8 @@ def show_development(topic, frequency, months, cleaning, scale):
             tile("Search peak", f"{peaks['search']:%b %Y}",
                  f"index {frame['search'].max():.0f}"),
         ], className="tiles"),
-        graph(figures.timeline(frame, scale == "index")),
+        graph(figures.timeline(frame, scale == "index", events)),
+        event_list(events),
         reading(
             f"A straight line rises by {number(trends['media']['slope_per_year'], 1, True)} "
             f"articles per 1,000 a year for the media "
@@ -302,8 +339,10 @@ def show_timing(topic, frequency, months, cleaning, unit, method, max_lag):
     ])
 
 
-@app.callback(Output("spikes", "children"), *STATE, Input("threshold", "value"))
-def show_spikes(topic, frequency, months, cleaning, threshold):
+@app.callback(Output("spikes", "children"), *STATE, Input("threshold", "value"),
+              Input("events", "value"))
+def show_spikes(topic, frequency, months, cleaning, threshold, switch):
+    events = shown_events(switch, months, cleaning)
     frame = select(topic, frequency, months, cleaning)
     found = {name: analysis.find_spikes(frame[name], threshold=threshold) for name in frame}
     if frame.dropna().empty:
@@ -318,7 +357,8 @@ def show_spikes(topic, frequency, months, cleaning, threshold):
     ])
     shared = len(found["media"].index.intersection(found["search"].index))
     return html.Div([
-        graph(figures.spikes(frame, found)),
+        graph(figures.spikes(frame, found, events)),
+        event_list(events),
         table(rows) if len(rows) else None,
         reading(
             f"{len(found['media'])} media and {len(found['search'])} search spikes stand out from "
@@ -328,8 +368,10 @@ def show_spikes(topic, frequency, months, cleaning, threshold):
     ])
 
 
-@app.callback(Output("comparison", "children"), Input("compared", "value"), *STATE[1:])
-def show_comparison(topics, frequency, months, cleaning):
+@app.callback(Output("comparison", "children"), Input("compared", "value"), *STATE[1:],
+              Input("events", "value"))
+def show_comparison(topics, frequency, months, cleaning, switch):
+    events = shown_events(switch, months, cleaning)
     if not topics:
         return graph(figures.empty("Select at least one topic."))
     topics = [topic for topic in LABELS if topic in topics]
@@ -355,7 +397,8 @@ def show_comparison(topics, frequency, months, cleaning):
                             f"{LABELS[top['topic']]} (rho of changes {number(top['change_rho'])}) "
                             f"and least for {LABELS[low['topic']]} ({number(low['change_rho'])}).")
     return html.Div([
-        graph(figures.topic_lines(series, LABELS)),
+        graph(figures.topic_lines(series, LABELS, events)),
+        event_list(events),
         table(rows),
         reading(*sentences, "Each line is scaled to its own maximum, so heights show the course "
                             "of a topic, not its size compared with others."),

@@ -42,6 +42,7 @@ Each question has its own tab. Topic, period and resolution can be changed for a
 - **Excluded portal:** GDELT wrongly counted most articles of finanznachrichten.de as AI news for several weeks, so the portal is left out.
 - **Google Trends shift:** From 26 October 2025, unrelated English terms jump in step with "machine learning". The dashboard can stop before that date.
 - **Search only:** ChatGPT, generative AI and machine learning have no news series, because GDELT finds almost no German articles for these words since April 2023.
+- **Events:** `data/events.csv` lists key AI events with sources. They were chosen by hand and can be shown in the charts; an event next to a spike is no proof of a cause.
 - Correlation does not show causation, and searching for a topic is not an opinion about it.
 
 `python data_loader.py --refresh` downloads the news data again. GDELT rejects many requests, so this can take an hour or more.

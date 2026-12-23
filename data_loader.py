@@ -23,6 +23,7 @@ DATA_DIR = Path(__file__).parent / "data"
 NEWS_CSV = DATA_DIR / "gdelt_daily.csv"
 TRENDS_CSV = DATA_DIR / "trends_weekly.csv"
 TONE_CSV = DATA_DIR / "gdelt_tone_daily.csv"
+EVENTS_CSV = DATA_DIR / "events.csv"  # chosen by hand, one source each
 METADATA_JSON = DATA_DIR / "metadata.json"
 
 START = "2022-01-01"
@@ -178,6 +179,13 @@ def load_tone() -> pd.DataFrame:
 def load_trends() -> pd.DataFrame:
     """Return weekly Google Trends values: week_start, topic, search_index."""
     return pd.read_csv(TRENDS_CSV, parse_dates=["week_start"])
+
+
+def load_events() -> pd.DataFrame:
+    """Return key AI events: date, event, source; the index numbers them from 1."""
+    events = pd.read_csv(EVENTS_CSV, parse_dates=["date"]).sort_values("date", ignore_index=True)
+    events.index += 1
+    return events
 
 
 if __name__ == "__main__":

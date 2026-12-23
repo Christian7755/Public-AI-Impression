@@ -42,8 +42,26 @@ def _shade_shift(figure: go.Figure, index: pd.DatetimeIndex) -> None:
     start, end = max(analysis.SEARCH_SHIFT, index.min()), index.max()
     if start < end:
         figure.add_vrect(x0=start, x1=end, fillcolor=SHADE, line_width=0, layer="below",
-                         annotation_text="search data shift", annotation_position="top left",
+                         annotation_text="search data shift", annotation_position="bottom left",
                          annotation_font=dict(size=10, color=MUTED))
+
+
+def _mark_events(figure: go.Figure, events: pd.DataFrame | None) -> None:
+    """Draw a numbered vertical line per event; the name appears on hover."""
+    if events is None:
+        return
+    # Leave room above the highest value, so the numbers never cover a peak.
+    top_panel = [trace for trace in figure.data if trace.yaxis in (None, "y")]
+    highest = max((pd.Series(trace.y).max() for trace in top_panel), default=100)
+    if pd.notna(highest):
+        figure.layout.yaxis.range = [0, highest * 1.18]
+    for number, event in events.iterrows():
+        figure.add_vline(x=event["date"], line=dict(color=INK, width=1, dash="dot"), layer="below")
+        figure.add_annotation(
+            x=event["date"], y=1, yref="y domain", yanchor="top", text=f"<b>{number}</b>",
+            showarrow=False, bgcolor=SURFACE, bordercolor=MUTED, borderpad=2,
+            font=dict(size=11, color=INK),
+            hovertext=f"{event['date']:%d %b %Y}: {event['event']}")
 
 
 def empty(message: str) -> go.Figure:
@@ -53,7 +71,8 @@ def empty(message: str) -> go.Figure:
     return _style(figure)
 
 
-def timeline(frame: pd.DataFrame, indexed: bool) -> go.Figure:
+def timeline(frame: pd.DataFrame, indexed: bool,
+             events: pd.DataFrame | None = None) -> go.Figure:
     """Show media and search over time: on one index or in their own units."""
     if indexed:
         figure = go.Figure()
@@ -73,6 +92,7 @@ def timeline(frame: pd.DataFrame, indexed: bool) -> go.Figure:
                                hovertemplate="%{y:.1f}<extra>" + label + "</extra>")
         figure.update_yaxes(rangemode="tozero")
     _shade_shift(figure, frame.index)
+    _mark_events(figure, events)
     figure.update_layout(hovermode="x unified")
     _style(figure, 420 if indexed else 540)
     if not indexed:
@@ -117,7 +137,8 @@ def lag_bars(lags: pd.DataFrame, unit: str) -> go.Figure:
     return _style(figure)
 
 
-def spikes(frame: pd.DataFrame, found: dict[str, pd.DataFrame]) -> go.Figure:
+def spikes(frame: pd.DataFrame, found: dict[str, pd.DataFrame],
+           events: pd.DataFrame | None = None) -> go.Figure:
     """Mark the detected spikes in both series, one panel each."""
     figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
                            subplot_titles=("Media: articles per 1,000",
@@ -131,10 +152,12 @@ def spikes(frame: pd.DataFrame, found: dict[str, pd.DataFrame]) -> go.Figure:
                            hovertemplate="%{y:.1f}<extra>spike</extra>")
     figure.update_yaxes(rangemode="tozero")
     _shade_shift(figure, frame.index)
+    _mark_events(figure, events)
     return _style(figure, 540).update_layout(showlegend=False)
 
 
-def topic_lines(series: dict[str, pd.DataFrame], labels: dict[str, str]) -> go.Figure:
+def topic_lines(series: dict[str, pd.DataFrame], labels: dict[str, str],
+                events: pd.DataFrame | None = None) -> go.Figure:
     """Compare topics, each scaled to its own maximum: media above search."""
     figure = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.12,
                            subplot_titles=("Media coverage (topic maximum = 100)",
@@ -148,6 +171,7 @@ def topic_lines(series: dict[str, pd.DataFrame], labels: dict[str, str]) -> go.F
                                line=dict(color=TOPIC_COLORS[topic], width=2), row=row, col=1,
                                hovertemplate="%{y:.0f}<extra>" + labels[topic] + "</extra>")
     figure.update_yaxes(rangemode="tozero")
+    _mark_events(figure, events)
     figure.update_layout(hovermode="x unified")
     _style(figure, 600).update_layout(legend_y=1.06, margin_t=76)
     return figure
