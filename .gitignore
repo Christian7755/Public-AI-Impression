@@ -15,8 +15,6 @@ projektbeschreibung*
 *.pptx
 *.docx
 *.zip
-# Only exception: our own final report
-!/report.pdf
 
 # --- Credentials ------------------------------------------------------------
 .env
